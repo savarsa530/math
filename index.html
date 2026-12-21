@@ -1,0 +1,833 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Eliza&#39;s Times Table Show</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Fredoka:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a dive. Sunlit surface sign up top, the dive map below, one underwater scene for whichever dive is playing. Single deep-sea look, deliberately. */
+:root{
+  --abyss:#04192c; --deep:#08304f; --reef:#0d4468; --reef-2:#125882;
+  --sea:#7fe8da; --sea-deep:#2fa79a; --star:#ffc96b; --star-deep:#c98a2b;
+  --pearl:#ecfbf8; --muted:#94bfcc; --coral:#ff8a74; --yes:#9cf2b6; --kelp:#1d7a5c; --kelp-2:#2a9a6e;
+  --dim:#24506b;
+  --display:'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif;
+  --body:'Fredoka', 'Trebuchet MS', system-ui, sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{
+  background:var(--abyss);
+  background-image:linear-gradient(180deg, #1a6f93 0%, var(--reef) 18%, var(--deep) 50%, var(--abyss) 100%);
+  background-attachment:fixed;
+  color:var(--pearl); font-family:var(--body); font-size:18px; line-height:1.4;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:0;
+}
+/* sun rays from the surface */
+.rays{position:fixed; inset:0 0 auto; height:70vh; z-index:0; pointer-events:none; opacity:.5;
+  background:
+    linear-gradient(100deg, transparent 20%, rgba(200,250,255,.12) 24%, transparent 30%),
+    linear-gradient(80deg, transparent 52%, rgba(200,250,255,.1) 56%, transparent 62%),
+    linear-gradient(95deg, transparent 70%, rgba(200,250,255,.08) 74%, transparent 80%);
+  -webkit-mask-image:linear-gradient(#000, transparent); mask-image:linear-gradient(#000, transparent);
+  animation:rays 9s ease-in-out infinite alternate}
+@keyframes rays{to{transform:translateX(4%) skewX(-3deg)}}
+.bubbles{position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden}
+.bubbles i{position:absolute; bottom:-30px; border-radius:50%; border:1.5px solid rgba(220,255,250,.45);
+  background:radial-gradient(circle at 30% 30%, rgba(255,255,255,.5), rgba(255,255,255,.04) 45%, transparent 60%);
+  animation:rise linear infinite}
+@keyframes rise{to{transform:translate(var(--dx, 20px), -115vh)}}
+.kelp{position:fixed; bottom:0; width:clamp(0px, 9vw, 110px); height:78vh; z-index:0; pointer-events:none}
+.kelp.l{left:0} .kelp.r{right:0; transform:scaleX(-1)}
+.kelp path{fill:none; stroke-linecap:round; transform-origin:50% 100%; animation:sway 5s ease-in-out infinite alternate}
+.kelp path:nth-child(2){animation-duration:6.5s; animation-delay:-2s}
+.kelp path:nth-child(3){animation-duration:4.4s; animation-delay:-1s}
+@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@media (max-width:760px){.kelp{display:none}}
+#app{position:relative; z-index:1; max-width:880px; margin:0 auto; padding-block:20px 48px; display:flex; flex-direction:column; gap:20px}
+button{font-family:var(--body); cursor:pointer}
+button:focus-visible, input:focus-visible{outline:3px solid var(--star); outline-offset:3px}
+
+/* Surface sign */
+.sign{position:relative; background:linear-gradient(var(--reef-2), var(--reef)); border:3px solid var(--sea); border-radius:28px;
+  box-shadow:0 0 0 6px rgba(127,232,218,.15), 0 14px 40px rgba(0,0,0,.45);
+  padding:18px 18px 16px; text-align:center; display:flex; flex-direction:column; gap:6px; overflow:hidden}
+.waves{height:14px; margin:-4px -18px 0; background:radial-gradient(circle at 12px 0, transparent 9px, var(--sea) 10px 12px, transparent 13px) 0 0/24px 14px repeat-x; opacity:.7; animation:waves 3s linear infinite}
+@keyframes waves{to{background-position:24px 0}}
+.eyebrow{margin:0; text-transform:uppercase; letter-spacing:.2em; font-size:13px; color:var(--muted); font-weight:600}
+h1{margin:0; font-family:var(--display); font-weight:400; color:var(--sea); font-size:clamp(32px, 7vw, 58px); line-height:1.02; text-wrap:balance; text-shadow:0 3px 0 var(--deep), 0 0 26px rgba(127,232,218,.35)}
+.sub{margin:0; color:var(--pearl); font-size:18px}
+.starrow{display:flex; justify-content:center; gap:6px; font-size:28px; color:var(--dim)}
+.starrow .got, .st.got{color:var(--star); text-shadow:0 0 12px rgba(255,201,107,.6)}
+
+/* Dive map */
+.pb{margin:4px 0 0; font-family:var(--display); font-weight:400; color:var(--sea); font-size:26px; text-align:center; letter-spacing:.03em}
+.acts{display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap:12px}
+.act{display:grid; grid-template-columns:56px 1fr 36px; gap:12px; align-items:center; text-align:left; color:inherit;
+  background:rgba(8,48,79,.82); border:1px solid rgba(127,232,218,.28); border-radius:18px; padding:16px; min-height:96px}
+.act:hover{border-color:var(--sea)}
+.act .num{display:flex; flex-direction:column; align-items:center; line-height:1}
+.act .num em{font-style:normal; font-size:30px}
+.act .num small{color:var(--muted); font-size:11px; letter-spacing:.06em; margin-top:4px; font-variant-numeric:tabular-nums}
+.act .info{display:flex; flex-direction:column; gap:2px; min-width:0}
+.act b{font-size:21px; font-weight:600}
+.act .info span{color:var(--pearl); font-size:16px}
+.act .info small{color:var(--muted); font-size:13px; letter-spacing:.02em}
+.act .st{font-size:30px; color:var(--dim); text-align:center}
+footer{display:flex; flex-direction:column; align-items:center; gap:12px; margin-top:8px}
+.ghost{background:transparent; color:var(--muted); border:1px solid rgba(148,191,204,.4); border-radius:999px; padding:10px 18px; font-size:16px}
+.ghost:hover{color:var(--pearl); border-color:var(--pearl)}
+.panel{background:var(--deep); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px; width:min(100%, 520px)}
+.panel label, .lbl{font-weight:600; margin:0}
+.panel .row{display:flex; gap:10px}
+.panel input{flex:1; min-width:0; font:600 22px var(--body); padding:8px 12px; border-radius:10px; border:1px solid var(--muted); background:var(--abyss); color:var(--pearl)}
+.nums{display:flex; flex-wrap:wrap; gap:8px}
+.numb{background:var(--abyss); color:var(--pearl); border:1px solid var(--muted); border-radius:10px; padding:10px 12px; font-size:18px; font-weight:600; min-width:56px}
+.numb.on{background:var(--sea); color:var(--abyss); border-color:var(--sea)}
+.note{margin:0; color:var(--muted); font-size:15px}
+
+/* Scene */
+.stage{background:radial-gradient(ellipse 70% 50% at 50% 0%, rgba(160,240,255,.14), transparent 70%), rgba(8,48,79,.88);
+  border:1px solid rgba(127,232,218,.32); border-radius:24px; padding:18px 18px 26px; display:flex; flex-direction:column; gap:14px}
+.top{display:flex; justify-content:space-between; align-items:center; gap:10px}
+.actno{font-family:var(--display); color:var(--sea); font-size:20px}
+.atitle{margin:0; text-align:center; font-family:var(--display); font-weight:400; color:var(--sea); font-size:clamp(30px, 6.5vw, 46px); text-wrap:balance}
+.asub{margin:0 auto; text-align:center; max-width:46ch; font-size:19px; text-wrap:balance}
+.pips{display:flex; justify-content:center; gap:6px; flex-wrap:wrap; min-height:12px}
+.pips i{width:12px; height:12px; border-radius:50%; border:1.5px solid var(--dim)}
+.pips i.on{background:var(--sea); border-color:var(--sea); box-shadow:0 0 8px rgba(127,232,218,.7)}
+.body{display:flex; flex-direction:column; align-items:center; gap:14px; min-width:0; max-width:100%}
+.say{margin:0; min-height:1.5em; text-align:center; font-size:22px; font-weight:600}
+.say.yay{color:var(--yes)} .say.oops{color:var(--coral)}
+.choices{display:flex; flex-wrap:wrap; gap:14px; justify-content:center}
+.pick{font:700 34px var(--body); min-width:96px; min-height:80px; padding:0 18px; border-radius:40px 40px 34px 34px; border:none;
+  background:var(--pearl); color:var(--abyss); box-shadow:0 6px 0 var(--sea-deep); transition:transform .08s}
+.pick:active{transform:translateY(4px); box-shadow:0 2px 0 var(--sea-deep)}
+.pick.right{background:var(--yes); box-shadow:0 6px 0 #45a86a}
+.pick.wrong{background:#1c3d55; color:var(--muted); box-shadow:none; animation:shake .35s}
+.pick.wide{font-size:24px; min-height:64px; padding:0 28px}
+.pick:disabled{cursor:default}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+
+/* Dive 1: bubble line */
+.line{display:flex; align-items:center; gap:6px; overflow-x:auto; max-width:100%; padding:12px 6px}
+.slot{flex:none; width:60px; height:60px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:22px;
+  background:radial-gradient(circle at 32% 30%, rgba(255,255,255,.18), transparent 50%), rgba(0,0,0,.18); border:2px dashed var(--dim); font-variant-numeric:tabular-nums}
+.slot.lit{background:radial-gradient(circle at 32% 30%, #fff 0 6%, var(--sea) 30%, var(--sea-deep)); color:var(--abyss); border:none; box-shadow:0 0 18px rgba(127,232,218,.5)}
+.slot.now{border:3px solid var(--star); color:var(--star); animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 22px rgba(255,201,107,.7)}}
+.hop{flex:none; color:var(--muted); font-size:14px; font-weight:600}
+
+/* Dive 2: octopus machine */
+.machine{display:flex; align-items:stretch; gap:10px; flex-wrap:wrap; justify-content:center}
+.card, .mbox{display:flex; flex-direction:column; align-items:center; justify-content:center; padding:10px 18px; border-radius:16px; min-width:96px}
+.card{background:var(--pearl); color:var(--abyss)}
+.card b, .mbox b{font-size:38px; line-height:1.1}
+.card small, .mbox small{text-transform:uppercase; letter-spacing:.14em; font-size:12px; font-weight:600}
+.mbox{background:var(--abyss); border:2px solid var(--coral); color:var(--coral); border-radius:40px 40px 16px 16px}
+.card.out b{color:var(--reef-2)}
+.groups{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; max-width:640px}
+.grp{border:2px solid rgba(127,232,218,.6); border-radius:50%; padding:12px 8px; display:flex; flex-wrap:wrap; gap:6px 8px; width:84px; justify-content:center; align-content:center; min-height:64px;
+  background:radial-gradient(circle at 30% 25%, rgba(255,255,255,.12), transparent 45%)}
+.fish{position:relative; width:14px; height:9px; border-radius:50%; background:var(--star); margin-right:5px}
+.fish::after{content:""; position:absolute; right:-6px; top:1px; border-left:6px solid var(--star); border-top:3.5px solid transparent; border-bottom:3.5px solid transparent}
+.empty{margin:0; color:var(--muted)}
+.eq{margin:0; font-weight:600; font-size:clamp(32px, 7vw, 52px); text-align:center; font-variant-numeric:tabular-nums}
+.eq.small{font-size:clamp(24px, 5vw, 34px)}
+.eq .box{display:inline-block; min-width:1.4em; border:3px solid var(--star); border-radius:12px; color:var(--star)}
+
+/* Dives 3 & 4: SVG */
+svg{max-width:100%; height:auto}
+.tri{width:min(100%, 320px)}
+.tpath{fill:#5d7f96; stroke:var(--pearl); stroke-width:4; stroke-linejoin:round}
+.tline{stroke:rgba(236,251,248,.55); stroke-width:2}
+.wave{fill:var(--reef-2)}
+svg text{fill:var(--pearl); font:700 30px var(--body); text-anchor:middle; dominant-baseline:central}
+svg .miss{fill:var(--star)}
+svg text.q{fill:var(--abyss)}
+svg text.blank{fill:var(--muted)}
+.circ{width:min(100%, 360px)}
+.c2{fill:var(--abyss); stroke:var(--sea); stroke-width:3}
+.c1{fill:var(--deep); stroke:var(--sea); stroke-width:3}
+.c0{fill:var(--coral); stroke:var(--pearl); stroke-width:3}
+.spoke{stroke:var(--sea-deep); stroke-width:2}
+svg text.ctr{font-size:34px; fill:var(--abyss)}
+.circ text{font-size:24px}
+
+/* Dive 5: dolphin dash */
+.meter{position:relative; width:min(100%, 420px); height:18px; border-radius:999px; background:var(--abyss); border:2px solid var(--sea-deep); overflow:visible}
+.meter span{display:block; height:100%; border-radius:999px; background:linear-gradient(90deg, var(--sea-deep), var(--sea)); transition:width .4s}
+.mlabel{margin:-8px 0 0; text-transform:uppercase; letter-spacing:.2em; font-size:12px; color:var(--muted); font-weight:600}
+
+/* Dive 6: treasure hunt */
+.score{display:flex; gap:12px; width:100%; justify-content:center}
+.pl{flex:1; max-width:220px; border-radius:14px; padding:10px; text-align:center; background:var(--abyss); border:2px solid transparent; opacity:.6}
+.pl b{display:block; font-size:18px}
+.pl span{font-size:30px; font-weight:700}
+.pl.turn{opacity:1}
+.pl.p0.turn{border-color:var(--star)} .pl.p1.turn{border-color:var(--coral)}
+.pl.p0 span{color:var(--star)} .pl.p1 span{color:var(--coral)}
+.dierow{display:flex; align-items:center; gap:16px; flex-wrap:wrap; justify-content:center}
+.die{width:78px; height:78px; border-radius:50% 50% 46% 46%; background:radial-gradient(circle at 40% 35%, #fff, var(--pearl) 40%, #bfe3e0); color:var(--abyss); display:grid; place-items:center; font-size:34px; font-weight:700; box-shadow:0 0 0 4px var(--sea-deep)}
+.board{display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; width:min(100%, 440px)}
+.tile.free{display:grid; place-items:center; background:var(--deep); color:var(--star); font-size:clamp(26px, 6vw, 38px); box-shadow:inset 0 0 0 3px var(--star)}
+.tile.win{outline:4px solid var(--pearl); outline-offset:-2px; animation:pulse 1s ease-in-out infinite}
+.tile{aspect-ratio:1; max-width:100%; border:none; border-radius:12px; background:#d9c9a0; color:var(--abyss); font-size:clamp(18px, 4vw, 26px); font-weight:700; box-shadow:inset 0 -4px 0 rgba(0,0,0,.15)}
+.tile.p0{background:var(--star); color:rgba(4,25,44,.35)}
+.tile.p1{background:var(--coral); color:rgba(4,25,44,.35)}
+.textbtn{background:none; border:none; color:var(--muted); text-decoration:underline; font-size:15px}
+
+/* Dive 7: whale song */
+.chant{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; align-items:center}
+.ln{font-size:clamp(22px, 4.6vw, 30px); font-weight:600; opacity:.3; transition:all .3s; font-variant-numeric:tabular-nums}
+.ln.sung{opacity:.85}
+.ln.on{opacity:1; color:var(--sea); transform:scale(1.18); text-shadow:0 0 16px rgba(127,232,218,.5)}
+.w{display:inline-block; transition:transform .1s, color .1s}
+.w.hit{transform:translateY(-7px) scale(1.25); color:var(--star)}
+.callout{margin:0; min-height:1.3em; font-family:var(--display); font-size:clamp(24px, 5.5vw, 36px); color:var(--star); text-align:center}
+.callout.pop{animation:pop .35s ease-out}
+
+/* Splash overlay */
+.bravo{position:fixed; inset:0; z-index:20; display:grid; place-items:center; background:rgba(2,14,26,.82); padding:20px}
+.bravo .card2{background:var(--deep); border:3px solid var(--sea); border-radius:26px; padding:28px 24px; text-align:center; max-width:420px; display:flex; flex-direction:column; gap:10px; align-items:center}
+.bigstar{font-size:100px; line-height:1; color:var(--star); text-shadow:0 0 30px rgba(255,201,107,.7); animation:pop .6s ease-out}
+@keyframes pop{0%{transform:scale(.2) rotate(-60deg)}70%{transform:scale(1.2) rotate(8deg)}100%{transform:scale(1)}}
+.bravo h2{margin:0; font-family:var(--display); font-weight:400; color:var(--sea); font-size:38px}
+.bravo p{margin:0 0 8px; font-size:19px}
+.confetti{position:fixed; inset:0; z-index:30; pointer-events:none}
+
+/* Treasure dives (class Unit 3, place value). Hundreds gold, tens sea, ones coral, everywhere. */
+.ph{color:var(--star)} .pt{color:var(--sea)} .po{color:var(--coral)}
+.pv{margin:0; font-weight:700; font-size:clamp(56px, 13vw, 88px); line-height:1.1; letter-spacing:.04em; font-variant-numeric:tabular-nums}
+.pv span{display:inline-block; border-radius:14px; padding:0 6px}
+.pv span.on{outline:3px solid var(--star); outline-offset:2px; box-shadow:0 0 24px rgba(255,201,107,.55)}
+.ask{margin:0; text-align:center; font-size:21px; font-weight:600}
+.chests{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; width:min(100%, 560px)}
+.chest{background:rgba(4,25,44,.6); border:2px solid var(--dim); border-radius:20px 20px 12px 12px; padding:10px 6px 12px; display:flex; flex-direction:column; align-items:center; gap:8px; min-height:150px}
+.chest.now{border-color:var(--star); box-shadow:0 0 16px rgba(255,201,107,.35)}
+.chest small{text-transform:uppercase; letter-spacing:.12em; font-size:12px; font-weight:600; color:var(--muted)}
+.chest b{font-size:30px; font-variant-numeric:tabular-nums; margin-top:auto}
+.coins{display:flex; flex-wrap:wrap; gap:4px; justify-content:center; align-content:flex-start; min-height:40px}
+.coin{display:grid; place-items:center; border-radius:50%; font-style:normal; font-weight:700; color:var(--abyss)}
+.coin.c100{width:38px; height:38px; font-size:12px; background:radial-gradient(circle at 35% 30%, #fff3d0, var(--star) 55%, var(--star-deep))}
+.coin.c10{width:26px; height:26px; font-size:10px; background:radial-gradient(circle at 35% 30%, #e8fffb, var(--sea) 55%, var(--sea-deep))}
+.coin.c1{width:16px; height:16px; background:radial-gradient(circle at 35% 30%, #fff, #ffd9cf 50%, var(--coral))}
+.vert{display:grid; grid-template-columns:auto auto; column-gap:22px; row-gap:2px; align-items:center; font-variant-numeric:tabular-nums}
+.vert .lab{justify-self:end; color:var(--muted); font-size:19px; font-weight:600}
+.vert .lab.now{color:var(--star)}
+.vert .num{justify-self:end; font-size:clamp(36px, 7.5vw, 52px); font-weight:700; line-height:1.15}
+.vert .num i{font-style:normal; display:inline-block; width:.66em; text-align:center}
+.vert .rule{grid-column:1 / -1; height:3px; background:var(--pearl); border-radius:2px; margin:4px 0}
+.vert .q{display:inline-block; min-width:2.2em; text-align:center; border:3px solid var(--star); border-radius:12px; color:var(--star)}
+.nl{width:min(100%, 460px)}
+.nlline{stroke:var(--pearl); stroke-width:3}
+.nltick{stroke:var(--muted); stroke-width:3}
+.nldot{fill:var(--star)}
+svg text.nlt{font-size:18px; fill:var(--muted)}
+svg text.nlv{font-size:24px; fill:var(--star)}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important; transition:none !important}
+}
+</style>
+
+<div class="rays" aria-hidden="true"></div>
+<div class="bubbles" id="bub" aria-hidden="true"></div>
+<svg class="kelp l" viewBox="0 0 110 600" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M30 600 C10 500 50 420 25 330 C5 250 45 170 28 60" stroke="var(--kelp)" stroke-width="14"/>
+  <path d="M62 600 C80 520 45 450 70 370 C90 300 55 230 72 160" stroke="var(--kelp-2)" stroke-width="11"/>
+  <path d="M92 600 C78 550 100 500 88 440" stroke="var(--kelp)" stroke-width="9"/>
+</svg>
+<svg class="kelp r" viewBox="0 0 110 600" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M30 600 C10 510 48 430 24 350 C6 280 40 210 26 120" stroke="var(--kelp)" stroke-width="14"/>
+  <path d="M64 600 C82 530 46 460 70 390 C88 330 58 270 70 210" stroke="var(--kelp-2)" stroke-width="11"/>
+  <path d="M92 600 C80 560 100 520 90 470" stroke="var(--kelp)" stroke-width="9"/>
+</svg>
+<main id="app"></main>
+
+<script>
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEY = 'eliza-times-table-show';
+let S = { n: 2, done: {} };
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) S = { ...S, ...d }; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const N = () => S.n;
+const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const CHEERS = ['Fin-tastic!','Whale done!','Making waves!','Shell-ebrate!','O-fish-ally awesome!','Splash-tastic!','Totally jelly!','Sea-riously good!','Clam-azing!'];
+const isDone = id => !!S.done[N() + ':' + id];
+
+/* ambient bubbles */
+if (!reduce) {
+  const bub = $('#bub');
+  for (let k = 0; k < 18; k++) {
+    const i = document.createElement('i'), s = 6 + Math.random() * 18;
+    i.style.cssText = `left:${Math.random() * 100}%;width:${s}px;height:${s}px;animation-duration:${9 + Math.random() * 12}s;animation-delay:${-Math.random() * 20}s;--dx:${(Math.random() - .5) * 60}px`;
+    bub.appendChild(i);
+  }
+}
+
+/* sound */
+let ac;
+function tone(f, d = .12, type = 'sine', v = .14, at = 0, slide) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + at;
+    o.type = type; o.frequency.setValueAtTime(f, s);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, s + d);
+    g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(.001, s + d);
+    o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + .02);
+  } catch (e) {}
+}
+const bloop = (at = 0) => tone(380, .12, 'sine', .14, at, 900);
+const yay = () => { bloop(); bloop(.09); };
+const oops = () => tone(260, .22, 'triangle', .12, 0, 160);
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .3, 'triangle', .13, i * .13));
+
+const DIVES = [
+  { id: 'warmup', icon: '🫧', name: 'Bubble Hop', blurb: n => `Hop up the bubbles counting by ${n}s, all the way to ${12 * n}.`, from: () => 'Count by 2s number line', run: warmup },
+  { id: 'machine', icon: '🐙', name: "Ollie the Octopus's Machine", blurb: n => `Schools of fish go in, ×${n} comes out.`, from: () => 'Input/Output table + groups of', run: machine },
+  { id: 'trio', icon: '🦈', name: 'The Shark Fin Trio', blurb: () => 'Find the missing member of the fact family.', from: () => 'Fact family triangles', run: trio },
+  { id: 'spotlight', icon: '🪸', name: 'The Coral Ring', blurb: () => 'Fill every gap in the reef.', from: () => 'Target circles', run: spotlight },
+  { id: 'encore', icon: '🐬', name: 'Dolphin Dash', blurb: () => 'Ten speedy ones, some with a hidden number.', from: () => 'More fact practice + compare', run: encore },
+  { id: 'duet', icon: '🐚', name: 'Treasure Hunt', blurb: () => 'Treasure bingo for two. Bring a grown-up!', from: () => 'Multiplication Cover Up game', run: duet },
+  { id: 'split', icon: '🦀', name: "Crab's Treasure Sort", blurb: () => 'Sort numbers like 293 into hundreds, tens and ones.', lab: 'From class', from: () => 'Unit 3 math, place value', run: split },
+  { id: 'treasure', icon: '💎', name: 'Sunken Treasure Count', blurb: () => 'Add two treasure piles one place at a time, then check it makes sense.', lab: 'From class', from: () => 'Unit 3 math, adding within 1000', run: treasure },
+  { id: 'curtain', icon: '🐋', name: 'Whale Song', blurb: n => `Sing the whole ×${n} table to a beat, up to 12.`, from: () => 'The big finish', run: curtain },
+];
+const DEPTH = ['10 ft', '20 ft', '30 ft', '40 ft', '50 ft', '60 ft', '70 ft', '80 ft', '90 ft'];
+
+/* dive map */
+function playbill() {
+  const n = N(), count = DIVES.filter(a => isDone(a.id)).length;
+  app.innerHTML = `
+  <header class="sign">
+    <div class="waves" aria-hidden="true"></div>
+    <p class="eyebrow">Now diving</p>
+    <h1>Eliza's Under the Sea Times Tables</h1>
+    <p class="sub">Exploring the <b>×${n}</b> reef · ${count} of ${DIVES.length} starfish found</p>
+    <div class="starrow" aria-hidden="true">${DIVES.map(a => `<span class="${isDone(a.id) ? 'got' : ''}">★</span>`).join('')}</div>
+  </header>
+  <h2 class="pb">Today's Dive Map</h2>
+  <div class="acts">${DIVES.map((a, i) => `
+    <button class="act" data-id="${a.id}">
+      <span class="num" aria-hidden="true"><em>${a.icon}</em><small>${DEPTH[i]}</small></span>
+      <span class="info"><b>${a.name}</b><span>${a.blurb(n)}</span><small>${a.lab || 'From the packet'}: ${a.from(n)}</small></span>
+      <span class="st ${isDone(a.id) ? 'got' : ''}" aria-label="${isDone(a.id) ? 'Starfish found' : 'No starfish yet'}">★</span>
+    </button>`).join('')}</div>
+  <footer><button class="ghost" id="grown">Grown-ups</button><div id="gp"></div></footer>`;
+  app.querySelectorAll('.act').forEach(b => b.onclick = () => openAct(b.dataset.id));
+  $('#grown').onclick = grownups;
+  window.scrollTo(0, 0);
+}
+
+function grownups() {
+  const gp = $('#gp');
+  if (gp.innerHTML) { gp.innerHTML = ''; return; }
+  gp.innerHTML = `<div class="panel"><label for="gate">Grown-up check: what is 6 × 7?</label>
+    <div class="row"><input id="gate" inputmode="numeric" autocomplete="off"><button class="ghost" id="gateGo">Open</button></div></div>`;
+  const go = () => { if ($('#gate').value.trim() === '42') controls(); else { $('#gate').value = ''; $('#gate').placeholder = 'Not quite'; } };
+  $('#gateGo').onclick = go;
+  $('#gate').onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('#gate').focus();
+}
+
+function controls() {
+  $('#gp').innerHTML = `<div class="panel">
+    <p class="lbl">Number of the week</p>
+    <div class="nums">${range(2, 12).map(k => `<button class="numb ${k === N() ? 'on' : ''}" data-k="${k}">×${k}</button>`).join('')}</div>
+    <p class="note">Match whatever packet came home in her folder. Starfish are kept separately for each number. Every dive now runs up to ×12, and the wrong answers are trickier near-misses. The two treasure dives follow her class's Unit 3 math (hundreds, tens and ones, adding within 1000) and stay the same whatever the number of the week.</p>
+    <button class="ghost" id="reset">Clear the ×${N()} starfish</button></div>`;
+  $('#gp').querySelectorAll('.numb').forEach(b => b.onclick = () => { S.n = +b.dataset.k; save(); playbill(); controls(); });
+  let armed = false;
+  $('#reset').onclick = e => {
+    if (!armed) { armed = true; e.target.textContent = 'Tap again to clear them'; return; }
+    DIVES.forEach(a => delete S.done[N() + ':' + a.id]); save(); playbill(); controls();
+  };
+}
+
+/* scene scaffolding */
+function openAct(id) { const i = DIVES.findIndex(a => a.id === id); DIVES[i].run(i); }
+function frame(i, title, sub) {
+  app.innerHTML = `<section class="stage">
+    <div class="top"><button class="ghost" id="back">← Dive map</button><span class="actno">${DIVES[i].icon} ${DEPTH[i]} down</span></div>
+    <h2 class="atitle">${title}</h2>
+    <p class="asub">${sub}</p>
+    <div class="pips" id="pips"></div>
+    <div class="body" id="body"></div>
+    <p class="say" id="say" aria-live="polite"></p>
+    <div class="choices" id="choices"></div>
+  </section>`;
+  $('#back').onclick = playbill;
+  window.scrollTo(0, 0);
+}
+function pips(done, total) { $('#pips').innerHTML = range(1, total).map(k => `<i class="${k <= done ? 'on' : ''}"></i>`).join(''); }
+function say(t, c = '') { const s = $('#say'); if (!s) return; s.textContent = t; s.className = 'say ' + c; }
+/* near-miss distractors: one step over or under is always offered when it fits */
+function choicesFor(c, k = 4, step) {
+  step = step || N();
+  const near = [c + step, c - step].filter(x => x >= 0 && x !== c);
+  const pool = [c + 1, c - 1, c + 2, c - 2, c + 2 * step, c + step + 1, c - step + 1, c + 3].filter(x => x >= 0 && x !== c && !near.includes(x));
+  const picks = [...new Set([...shuffle(near).slice(0, Math.min(near.length, k - 2)), ...shuffle(pool)])].slice(0, k - 1);
+  return shuffle([c, ...picks]);
+}
+function ask(opts, correct, onRight, hint) {
+  say('');
+  const box = $('#choices'); box.innerHTML = '';
+  opts.forEach(v => {
+    const b = document.createElement('button');
+    b.className = 'pick'; b.textContent = v;
+    b.onclick = () => {
+      if (String(v) === String(correct)) {
+        b.classList.add('right');
+        box.querySelectorAll('button').forEach(x => x.disabled = true);
+        yay(); say(CHEERS[rand(0, CHEERS.length - 1)], 'yay');
+        setTimeout(onRight, 750);
+      } else {
+        b.classList.add('wrong'); b.disabled = true; oops(); say(hint, 'oops');
+      }
+    };
+    box.appendChild(b);
+  });
+}
+function finish(id, msg) {
+  S.done[N() + ':' + id] = true; save(); fanfare(); confetti();
+  const o = document.createElement('div');
+  o.className = 'bravo';
+  o.innerHTML = `<div class="card2" role="dialog" aria-label="Dive complete"><div class="bigstar">★</div><h2>Fin-tastic, Eliza!</h2><p>${msg} You found a starfish!</p><button class="pick wide" id="ok">Back to the dive map</button></div>`;
+  document.body.appendChild(o);
+  $('#ok').focus();
+  $('#ok').onclick = () => { o.remove(); playbill(); };
+}
+function confetti() {
+  if (reduce) return;
+  const c = document.createElement('canvas'); c.className = 'confetti'; document.body.appendChild(c);
+  const d = c.getContext('2d'), W = c.width = innerWidth, H = c.height = innerHeight;
+  const cols = ['#7fe8da', '#ecfbf8', '#ffc96b', '#ff8a74', '#9cf2b6'];
+  const ps = range(1, 120).map(() => ({ x: Math.random() * W, y: H + 20 + Math.random() * H * .5, vy: 2 + Math.random() * 4, w: Math.random() * 6, r: 4 + Math.random() * 12, c: cols[rand(0, 4)] }));
+  let t = 0;
+  (function f() {
+    d.clearRect(0, 0, W, H);
+    ps.forEach(p => {
+      p.y -= p.vy; p.w += .08;
+      const x = p.x + Math.sin(p.w) * 10;
+      d.beginPath(); d.arc(x, p.y, p.r, 0, Math.PI * 2);
+      d.strokeStyle = p.c; d.lineWidth = 2; d.stroke();
+      d.beginPath(); d.arc(x - p.r * .35, p.y - p.r * .35, p.r * .25, 0, Math.PI * 2);
+      d.fillStyle = 'rgba(255,255,255,.7)'; d.fill();
+    });
+    if (++t < 220) requestAnimationFrame(f); else c.remove();
+  })();
+}
+
+/* Dive 1 */
+function warmup(i) {
+  const n = N(), top = 12;
+  frame(i, 'Bubble Hop', `Hop up the bubbles counting by ${n}s. Pick the next number.`);
+  const line = range(0, top).map(k => k * n); let idx = 1;
+  const draw = () => {
+    pips(idx - 1, top);
+    $('#body').innerHTML = `<div class="line">${line.map((v, k) => `${k ? `<span class="hop">+${n}</span>` : ''}<span class="slot ${k < idx ? 'lit' : ''} ${k === idx ? 'now' : ''}">${k < idx ? v : (k === idx ? '?' : '')}</span>`).join('')}</div>`;
+    const now = $('.slot.now');
+    if (now) { const ln = $('.line'); ln.scrollLeft = now.offsetLeft - ln.clientWidth / 2 + 30; }
+    ask(choicesFor(line[idx], 4, n), line[idx], () => {
+      idx++;
+      if (idx > top) finish('warmup', `You counted by ${n}s all the way to ${top * n}!`); else draw();
+    }, `Start at ${line[idx - 1]} and hop ${n} more.`);
+  };
+  draw();
+}
+
+/* Dive 2 */
+function machine(i) {
+  const n = N();
+  frame(i, "Ollie the Octopus's Machine", `Every school of ${n} fish that swims in comes out ×${n}. How many fish come out?`);
+  const ins = shuffle(range(0, 12)).slice(0, 7); let r = 0;
+  const draw = () => {
+    pips(r, 7); const x = ins[r];
+    $('#body').innerHTML = `
+      <div class="machine">
+        <div class="card"><small>In</small><b>${x}</b></div>
+        <div class="mbox"><small>Rule</small><b>× ${n}</b></div>
+        <div class="card out"><small>Out</small><b>?</b></div>
+      </div>
+      <div class="groups" aria-label="${x} schools of ${n} fish">${x ? range(1, x).map(() => `<div class="grp">${'<i class="fish"></i>'.repeat(n)}</div>`).join('') : '<p class="empty">No fish at all!</p>'}</div>
+      <p class="eq small">${x} school${x === 1 ? '' : 's'} of ${n} = ?</p>`;
+    ask(choicesFor(x * n, 4, n), x * n, () => {
+      r++;
+      if (r >= 7) finish('machine', `Seven schools through the machine. Ollie runs on ×${n}!`); else draw();
+    }, x === 0 ? 'Zero schools means no fish come out.' : `Count by ${n}s, ${x} time${x === 1 ? '' : 's'}.`);
+  };
+  draw();
+}
+
+/* Dive 3 */
+function trio(i) {
+  const n = N();
+  frame(i, 'The Shark Fin Trio', 'One member of the fact family swam off. Who is missing?');
+  const as = shuffle(range(2, 12)).slice(0, 6); let r = 0;
+  const cell = (v, m, x, y) => m
+    ? `<circle cx="${x}" cy="${y}" r="27" class="miss"/><text x="${x}" y="${y}" class="q">?</text>`
+    : `<text x="${x}" y="${y}">${v}</text>`;
+  const draw = () => {
+    pips(r, 6);
+    const a = as[r], P = a * n, miss = r % 2 ? 'l' : 'top';
+    $('#body').innerHTML = `
+      <svg viewBox="0 0 300 262" class="tri" role="img" aria-label="Fact family shark fin">
+        <path d="M118 16 C190 60 270 160 286 234 L14 234 C70 170 110 100 118 16 Z" class="tpath"/>
+        <line x1="62" y1="160" x2="246" y2="160" class="tline"/>
+        <path d="M0 238 Q25 228 50 238 T100 238 T150 238 T200 238 T250 238 T300 238 V262 H0 Z" class="wave"/>
+        ${cell(P, miss === 'top', 150, 110)}${cell(a, miss === 'l', 92, 200)}${cell(n, false, 208, 200)}
+      </svg>
+      <p class="eq small">${miss === 'top' ? `${a} × ${n} = ?` : `? × ${n} = ${P}`}</p>`;
+    const done = () => { r++; if (r >= 6) finish('trio', 'Every fact family is swimming together again.'); else draw(); };
+    if (miss === 'top') ask(choicesFor(P, 4, n), P, done, `Count by ${n}s, ${a} times.`);
+    else ask(choicesFor(a, 4, 1), a, done, `Count by ${n}s until you reach ${P}. How many hops was that?`);
+  };
+  draw();
+}
+
+/* Dive 4 */
+function spotlight(i) {
+  const n = N(), per = 5;
+  frame(i, 'The Coral Ring', `${n} sits in the middle. Middle × inner ring = outer ring.`);
+  let circle = 0, ring, blanks, b;
+  const setup = () => {
+    ring = shuffle(range(2, 12)).slice(0, 6);
+    blanks = shuffle(range(0, 5)).slice(0, per).map(s => ({ s, which: Math.random() < .45 ? 'in' : 'out' }));
+    b = 0;
+  };
+  const cx = 160, pt = (r, deg) => [cx + r * Math.cos(deg * Math.PI / 180), cx + r * Math.sin(deg * Math.PI / 180)];
+  const draw = () => {
+    pips(circle * per + b, per * 2);
+    const cur = blanks[b];
+    const hidden = (s, w) => blanks.slice(b).some(x => x.s === s && x.which === w);
+    let svg = `<svg viewBox="0 0 320 320" class="circ" role="img" aria-label="Coral ring"><circle cx="160" cy="160" r="152" class="c2"/><circle cx="160" cy="160" r="98" class="c1"/>`;
+    for (let k = 0; k < 6; k++) { const a = -90 + k * 60, [x1, y1] = pt(42, a), [x2, y2] = pt(152, a); svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="spoke"/>`; }
+    svg += `<circle cx="160" cy="160" r="42" class="c0"/><text x="160" y="160" class="ctr">${n}</text>`;
+    for (let k = 0; k < 6; k++) {
+      const m = -60 + k * 60;
+      for (const w of ['in', 'out']) {
+        const [x, y] = pt(w === 'in' ? 70 : 125, m), v = w === 'in' ? ring[k] : ring[k] * n;
+        if (cur.s === k && cur.which === w) svg += `<circle cx="${x}" cy="${y}" r="22" class="miss"/><text x="${x}" y="${y}" class="q">?</text>`;
+        else if (hidden(k, w)) svg += `<text x="${x}" y="${y}" class="blank">·</text>`;
+        else svg += `<text x="${x}" y="${y}">${v}</text>`;
+      }
+    }
+    $('#body').innerHTML = svg + '</svg>';
+    const ans = cur.which === 'in' ? ring[cur.s] : ring[cur.s] * n;
+    ask(choicesFor(ans, 4, cur.which === 'in' ? 1 : n), ans, () => {
+      b++;
+      if (b >= per) { circle++; if (circle >= 2) return finish('spotlight', 'Both coral rings are complete!'); setup(); }
+      draw();
+    }, cur.which === 'in' ? `${n} times what makes ${ring[cur.s] * n}?` : `What is ${n} × ${ring[cur.s]}?`);
+  };
+  setup(); draw();
+}
+
+/* Dive 5 */
+function encore(i) {
+  const n = N();
+  frame(i, 'Dolphin Dash', 'Ten speedy ones, up to ×12. Watch out for hidden numbers!');
+  const as = shuffle(range(0, 12));
+  const facts = as.slice(0, 5).map(a => ({ t: 'f', a, flip: Math.random() < .5 }));
+  const hide = shuffle(range(2, 12)).slice(0, 2).map(a => ({ t: 'm', a }));
+  const comps = range(1, 3).map(() => {
+    const a = rand(2, 12);
+    if (Math.random() < .5) { const b = Math.random() < .3 ? a : rand(2, 12); return { t: 'c', L: `${a} × ${n}`, lv: a * n, R: `${b} × ${n}`, rv: b * n }; }
+    const v = Math.max(0, a * n + [-n, 0, n, 1, -1][rand(0, 4)]);
+    return Math.random() < .5 ? { t: 'c', L: `${a} × ${n}`, lv: a * n, R: String(v), rv: v } : { t: 'c', L: String(v), lv: v, R: `${a} × ${n}`, rv: a * n };
+  });
+  const items = shuffle([...facts, ...hide, ...comps]); let r = 0;
+  const next = () => { r++; if (r >= 10) finish('encore', 'Ten for ten. Faster than a dolphin!'); else draw(); };
+  const draw = () => {
+    pips(r, 10);
+    const it = items[r];
+    const meter = `<div class="meter" role="img" aria-label="Dolphin progress"><span style="width:${Math.max(r * 10, 4)}%"></span></div><p class="mlabel">Dolphin dash</p>`;
+    if (it.t === 'f') {
+      $('#body').innerHTML = meter + `<p class="eq">${it.flip ? `${n} × ${it.a}` : `${it.a} × ${n}`} = ?</p>`;
+      ask(choicesFor(it.a * n, 4, n), it.a * n, next, it.a === 0 ? 'Anything times 0 is 0.' : `Count by ${n}s, ${it.a} times.`);
+    } else if (it.t === 'm') {
+      $('#body').innerHTML = meter + `<p class="eq"><span class="box">?</span> × ${n} = ${it.a * n}</p><p class="empty">A number is hiding. Which one?</p>`;
+      ask(choicesFor(it.a, 4, 1), it.a, next, `Count by ${n}s until you reach ${it.a * n}. How many hops?`);
+    } else {
+      $('#body').innerHTML = meter + `<p class="eq small">${it.L} <span class="box">?</span> ${it.R}</p><p class="empty">Bigger, smaller, or the same?</p>`;
+      const sign = it.lv < it.rv ? '<' : it.lv > it.rv ? '>' : '=';
+      ask(['<', '=', '>'], sign, next, 'Work out each side first, then compare them.');
+    }
+  };
+  draw();
+}
+
+/* Dive 6 */
+function duet(i) {
+  const n = N();
+  frame(i, 'Treasure Hunt', `Open a clam, multiply by ${n}, and claim that treasure. Five in a row (across, down, or corner to corner) is BINGO! The starfish in the middle counts for everyone.`);
+  const P = ['Eliza', 'Grown-up'];
+  const vals = shuffle([...range(1, 12), ...range(1, 12)]);
+  const tiles = vals.map(k => ({ k, v: k * n, o: -1 }));
+  tiles.splice(12, 0, { free: true, o: -2 });
+  const LINES = [
+    ...range(0, 4).map(r => range(0, 4).map(c => r * 5 + c)),
+    ...range(0, 4).map(c => range(0, 4).map(r => r * 5 + c)),
+    range(0, 4).map(k => k * 6), range(0, 4).map(k => k * 4 + 4),
+  ];
+  let turn = 0, roll = null, over = false;
+  const counts = () => [0, 1].map(p => tiles.filter(t => t.o === p).length);
+  const bingoFor = p => LINES.find(l => l.every(k => tiles[k].o === p || tiles[k].free));
+  const open = () => tiles.filter(t => !t.free && t.o < 0);
+  const win = (p, line) => {
+    over = true; draw(line);
+    say(`BINGO! ${P[p]} got five in a row!`, 'yay'); fanfare();
+    $('#choices').innerHTML = '';
+    setTimeout(() => finish('duet', p === 0 ? 'BINGO! You found five treasures in a row!' : `BINGO for ${P[1]} this time. Rematch?`), 1600);
+  };
+  const end = () => {
+    const [a, b] = counts();
+    finish('duet', a === b ? `A tie, ${a} to ${b}. You split the treasure!` : `No bingo, but ${a > b ? P[0] : P[1]} has the most treasure, ${Math.max(a, b)} to ${Math.min(a, b)}!`);
+  };
+  const draw = (winLine = []) => {
+    const sc = counts();
+    $('#body').innerHTML = `
+      <div class="score">${P.map((p, k) => `<div class="pl p${k} ${k === turn && !over ? 'turn' : ''}"><b>${p}</b><span>${sc[k]}</span></div>`).join('')}</div>
+      <div class="dierow"><div class="die" aria-label="Clam number">${roll ?? '🐚'}</div><p class="eq small">${roll ? `${roll} × ${n} = ?` : over ? 'Bingo!' : `${P[turn]}, open a clam!`}</p></div>
+      <div class="board">${tiles.map((t, k) => t.free
+        ? `<div class="tile free ${winLine.includes(k) ? 'win' : ''}" aria-label="Free starfish square">★</div>`
+        : `<button class="tile ${t.o >= 0 ? 'p' + t.o : ''} ${winLine.includes(k) ? 'win' : ''}" data-k="${k}" ${t.o >= 0 || over ? 'disabled' : ''}>${t.v}</button>`).join('')}</div>
+      ${over ? '' : '<button class="textbtn" id="early">End the game now</button>'}`;
+    if (over) return;
+    $('#choices').innerHTML = `<button class="pick wide" id="roll" ${roll ? 'disabled' : ''}>Open a clam</button>`;
+    $('#roll').onclick = () => {
+      const left = open();
+      roll = left[rand(0, left.length - 1)].k; bloop(); bloop(.08);
+      draw(); say(`${P[turn]}: find ${roll} × ${n} on the board.`);
+    };
+    $('#early').onclick = end;
+    $('#body').querySelectorAll('button.tile').forEach(btn => btn.onclick = () => {
+      if (!roll) { say('Open a clam first!', 'oops'); return; }
+      const t = tiles[+btn.dataset.k];
+      if (t.v === roll * n) {
+        t.o = turn; yay(); roll = null;
+        const line = bingoFor(turn);
+        if (line) return win(turn, line);
+        if (!open().length) return end();
+        turn = 1 - turn;
+        draw(); say(CHEERS[rand(0, CHEERS.length - 1)], 'yay');
+      } else { oops(); say(`That square says ${t.v}. Look for ${roll} × ${n}.`, 'oops'); }
+    });
+  };
+  draw();
+}
+
+/* Treasure dives: class Unit 3, adding within 1000 (Illustrative Math). Place value and partial sums, no "carry the one". */
+const PLACES = [['hundreds', 100, 'ph', 'c100'], ['tens', 10, 'pt', 'c10'], ['ones', 1, 'po', 'c1']];
+const digitsOf = v => [Math.floor(v / 100), Math.floor(v / 10) % 10, v % 10];
+const placeWord = (d, p) => d === 1 ? ['hundred', 'ten', 'one'][p] : PLACES[p][0];
+const pvNumber = () => rand(1, 9) * 100 + rand(1, 9) * 10 + rand(1, 9);
+const coinsHTML = (d, p) => d ? range(1, d).map(() => `<i class="coin ${PLACES[p][3]}">${PLACES[p][1] > 1 ? PLACES[p][1] : ''}</i>`).join('') : '<span class="empty">none</span>';
+const colored = v => { const s = String(v); return [...s].map((c, j) => `<i class="${['po', 'pt', 'ph', 'ph'][s.length - 1 - j]}">${c}</i>`).join(''); };
+const pickOpts = (c, cands) => shuffle([c, ...shuffle([...new Set(cands.filter(x => Number.isInteger(x) && x >= 0 && x !== c))]).slice(0, 3)]);
+
+/* Dive 7: Crab's Treasure Sort */
+function split(i) {
+  frame(i, "Crab's Treasure Sort", 'Every number is a pile of treasure. Sort it into hundreds, tens and ones.');
+  const nums = [293];
+  while (nums.length < 4) { const v = nums.length === 2 ? rand(1, 9) * 100 + rand(1, 9) : pvNumber(); if (!nums.includes(v)) nums.push(v); }
+  const builds = [pvNumber(), rand(2, 9) * 100 + rand(1, 9)];
+  const steps = [...nums.flatMap(v => [0, 1, 2].map(p => ({ t: 's', v, p }))), ...builds.map(v => ({ t: 'b', v }))];
+  let r = 0;
+  const chests = (ds, shown, now) => `<div class="chests">${PLACES.map(([name, unit, cls], p) => `
+    <div class="chest ${p === now ? 'now' : ''}"><small>${name}</small><div class="coins">${p < shown ? coinsHTML(ds[p], p) : ''}</div><b class="${cls}">${p < shown ? ds[p] * unit : '?'}</b></div>`).join('')}</div>`;
+  const big = (v, hi) => `<p class="pv" aria-label="${v}">${digitsOf(v).map((d, p) => `<span class="${PLACES[p][2]} ${p === hi ? 'on' : ''}">${d}</span>`).join('')}</p>`;
+  const expanded = (v, shown) => `${v} = ${digitsOf(v).map((d, p) => p < shown ? `<span class="${PLACES[p][2]}">${d * PLACES[p][1]}</span>` : '?').join(' + ')}`;
+  const next = () => { if (!$('#body')) return; r++; if (r >= steps.length) finish('split', 'Every treasure pile is sorted into hundreds, tens and ones!'); else draw(); };
+  const draw = () => {
+    pips(r, steps.length);
+    const st = steps[r], ds = digitsOf(st.v), [h, t, o] = ds;
+    if (st.t === 's') {
+      const d = ds[st.p], [name, unit] = PLACES[st.p];
+      $('#body').innerHTML = big(st.v, st.p) + `<p class="ask">How much is the glowing ${d} worth?</p>` + chests(ds, st.p, st.p) + `<p class="eq small">${expanded(st.v, st.p)}</p>`;
+      const opts = d === 0 ? [0, 10, 100] : shuffle([d, d * 10, d * 100]);
+      const hint = d === 0 ? `There are no ${name} here, so the ${name} are worth 0.` : `The ${d} is in the ${name} place. That means ${d} ${placeWord(d, st.p)}.`;
+      ask(opts, d * unit, () => {
+        if (st.p < 2) return next();
+        if (!$('#body')) return;
+        $('#body').innerHTML = big(st.v, -1) + chests(ds, 3, -1) + `<p class="eq small">${expanded(st.v, 3)}</p>`;
+        $('#choices').innerHTML = '';
+        setTimeout(next, 1500);
+      }, hint);
+    } else {
+      const parts = ds.map((d, p) => d ? `<span class="${PLACES[p][2]}">${d * PLACES[p][1]}</span>` : '').filter(Boolean).join(' + ');
+      $('#body').innerHTML = `<p class="ask">The crab found this treasure. What number is it?</p>` + chests(ds, 3, -1) + `<p class="eq small">${parts} = <span class="box">?</span></p>`;
+      const v = st.v;
+      const cands = t === 0 ? [h * 10 + o, h * 100 + o * 10, h * 1000 + o, v + 100]
+        : [h * 100 + o * 10 + t, t * 100 + h * 10 + o, o * 100 + t * 10 + h, v + 100, v - 10, v + 1];
+      ask(pickOpts(v, cands), v, next, `Count the coins: ${h} ${placeWord(h, 0)}, ${t} ${placeWord(t, 1)} and ${o} ${placeWord(o, 2)}.`);
+    }
+  };
+  draw();
+}
+
+/* Dive 8: Sunken Treasure Count */
+function treasure(i) {
+  frame(i, 'Sunken Treasure Count', 'Two treasure piles! Add the hundreds, then the tens, then the ones. Then put them together.');
+  const probs = [[293, 592]];
+  while (probs.length < 3) { const a = pvNumber(), b = pvNumber(); if (a + b <= 999) probs.push([a, b]); }
+  let q = 0, k = 0;
+  const cur = () => {
+    const [a, b] = probs[q], A = digitsOf(a), B = digitsOf(b);
+    return { a, b, A, B, parts: [0, 1, 2].map(p => (A[p] + B[p]) * PLACES[p][1]), total: a + b };
+  };
+  const draw = () => {
+    const { a, b, A, B, parts, total } = cur();
+    pips(q * 4 + Math.min(k, 4), probs.length * 4);
+    const row = (lab, val, ask) => `<span class="lab ${ask ? 'now' : ''}">${lab}</span><span class="num">${ask ? '<span class="q">?</span>' : colored(val)}</span>`;
+    let html = row('', a) + row('+', b) + '<div class="rule"></div>';
+    for (let p = 0; p < 3 && p <= k; p++) html += row(`${A[p] * PLACES[p][1]} + ${B[p] * PLACES[p][1]}`, parts[p], p === k);
+    if (k >= 3) html += '<div class="rule"></div>' + row(parts.join(' + '), total, k === 3);
+    const lead = ['Add the hundreds.', 'Now add the tens.', 'Now add the ones.', 'Put the treasure together!', ''][k];
+    $('#body').innerHTML = (lead ? `<p class="ask">${lead}</p>` : '') + `<div class="vert" aria-label="${a} plus ${b}">${html}</div>`;
+  };
+  const step = () => {
+    draw();
+    const { A, B, parts, total } = cur();
+    if (k < 3) {
+      const P = parts[k], [name] = PLACES[k], u = PLACES[k][1];
+      const cands = [[P + 100, P - 100, P / 10], [P + 10, P - 10, P / 10, P + 100], [P + 1, P - 1, P * 10, P + 10]][k];
+      ask(pickOpts(P, cands), P, () => { if (!$('#body')) return; k++; step(); }, `${A[k]} ${placeWord(A[k], k)} and ${B[k]} ${placeWord(B[k], k)} make how many ${name}?` + (k < 2 ? ` Count by ${u}s if it helps.` : ''));
+    } else {
+      ask(pickOpts(total, [total + 100, total - 100, total + 10, total - 10, total + 1]), total, () => { if (!$('#body')) return; k = 4; after(); }, `Start with ${parts[0]}, then add ${parts[1]}, then add ${parts[2]}.`);
+    }
+  };
+  const nextProb = () => { q++; k = 0; if (q >= probs.length) finish('treasure', 'Three treasure piles counted, one place at a time!'); else step(); };
+  const after = () => {
+    const { a, b, total } = cur(), last = q === probs.length - 1;
+    draw(); say(`${a} + ${b} = ${total}!`, 'yay');
+    $('#choices').innerHTML = `<button class="pick wide" id="chk">Does it make sense? 🧭</button><button class="pick wide" id="nx">${last ? 'Finish the dive' : 'Next treasure'}</button>`;
+    $('#chk').onclick = () => check(0, []);
+    $('#nx').onclick = nextProb;
+  };
+  const numberLine = (v, lo) => {
+    const X = d => 30 + d * 2.8, x = X(v - lo);
+    return `<svg viewBox="0 0 340 120" class="nl" role="img" aria-label="Number line from ${lo} to ${lo + 100}, with ${v} marked">
+      <line x1="30" y1="70" x2="310" y2="70" class="nlline"/>
+      ${[0, 50, 100].map(d => `<line x1="${X(d)}" y1="${d === 50 ? 58 : 52}" x2="${X(d)}" y2="${d === 50 ? 82 : 88}" class="nltick"/><text x="${X(d)}" y="106" class="nlt">${lo + d}</text>`).join('')}
+      <circle cx="${x}" cy="70" r="9" class="nldot"/><text x="${x}" y="34" class="nlv">${v}</text>
+    </svg>`;
+  };
+  const check = (j, near) => {
+    const { a, b } = cur(), v = j ? b : a, lo = Math.floor(v / 100) * 100, hi = lo + 100, ans = v - lo < 50 ? lo : hi;
+    $('#body').innerHTML = `<p class="ask">Round to the nearest hundred to check.</p>` + numberLine(v, lo) + `<p class="eq small">Is ${v} closer to ${lo} or ${hi}?</p>`;
+    ask([lo, hi], ans, () => { if (!$('#body')) return; near[j] = ans; if (!j) check(1, near); else verdict(near); },
+      v - lo < 50 ? `${v} hasn't reached the middle mark, ${lo + 50}, yet.` : `${v} is past the middle mark, ${lo + 50}.`);
+  };
+  const verdict = near => {
+    const { total } = cur(), est = near[0] + near[1], last = q === probs.length - 1;
+    $('#body').innerHTML = `<p class="eq small">${near[0]} + ${near[1]} = ${est}</p><p class="asub">Your answer was ${total}. That's close to ${est}, so it makes sense! 🧭</p>`;
+    say('Great checking!', 'yay'); yay();
+    $('#choices').innerHTML = `<button class="pick wide" id="nx">${last ? 'Finish the dive' : 'Next treasure'}</button>`;
+    $('#nx').onclick = nextProb;
+  };
+  step();
+}
+
+/* Dive 9 */
+function curtain(i) {
+  const n = N(), top = 12;
+  frame(i, 'Whale Song', `Sing the ×${n} table to the beat. Say each answer out loud before it pops up!`);
+  $('#pips').innerHTML = '';
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  /* one 4-line verse: [k, times, n, is, answer]; repeats three times, a step higher each verse */
+  const PHRASE = [[64, 64, 67, 67, 72], [62, 62, 64, 64, 67], [64, 64, 67, 69, 69], [67, 64, 62, 62, 60]];
+  const BASS = [[48, 48], [43, 43], [45, 45], [43, 36]];
+  let timers = [], master = null, noise = null, at = -1, sub = -1, shown = -1, call = '';
+  const draw = () => {
+    $('#body').innerHTML = `<p class="callout ${call ? 'pop' : ''}">${call}</p><ol class="chant">${range(1, top).map((k, j) => {
+      const w = (t, x, c = '') => `<span class="w ${c} ${j === at && x === sub ? 'hit' : ''}">${t}</span>`;
+      return `<li class="ln ${j === at ? 'on' : ''} ${j < at ? 'sung' : ''}">${w(k, 0)} ${w('×', 1)} ${w(n, 2)} ${w('=', 3)} ${w(j <= shown ? k * n : '?', 4, 'ans')}</li>`;
+    }).join('')}</ol>`;
+  };
+  const stop = () => {
+    timers.forEach(clearTimeout); timers = [];
+    if (master) { try { master.gain.cancelScheduledValues(0); master.gain.setValueAtTime(0, ac.currentTime); master.disconnect(); } catch (e) {} master = null; }
+  };
+  $('#back').onclick = () => { stop(); playbill(); };
+  const menu = again => {
+    $('#choices').innerHTML = (again ? '<button class="pick wide" id="bow">Splash down</button>' : '') +
+      `<button class="pick wide" id="slow">${again ? 'Sing it again slow' : 'Slow swim'}</button><button class="pick wide" id="fast">${again ? 'Again, faster!' : 'Fast swim'}</button>`;
+    if (again) $('#bow').onclick = () => finish('curtain', `What a song. The whole ×${n} table, 1 through 12!`);
+    $('#slow').onclick = () => play(88);
+    $('#fast').onclick = () => play(112);
+  };
+  function play(bpm) {
+    stop(); at = -1; sub = -1; shown = -1; call = ''; draw(); say('');
+    $('#choices').innerHTML = '<button class="pick wide" id="stopit">Stop</button>';
+    $('#stopit').onclick = () => { stop(); at = -1; sub = -1; shown = -1; call = ''; draw(); menu(false); };
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.resume) ac.resume();
+      master = ac.createGain(); master.gain.value = .9; master.connect(ac.destination);
+      if (!noise) { noise = ac.createBuffer(1, ac.sampleRate * .5, ac.sampleRate); const d = noise.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1; }
+    } catch (e) { return; }
+    const out = master, b = 60 / bpm, t0 = ac.currentTime + .2;
+    const note = (m, t, d, type = 'triangle', v = .16, slideTo) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(hz(m), t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(hz(slideTo), t + d);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g).connect(out); o.start(t); o.stop(t + d + .05);
+    };
+    const hiss = (t, d, v, freq = 7000) => {
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = noise; f.type = 'highpass'; f.frequency.value = freq;
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + d + .02);
+    };
+    const kick = t => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + .18); g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.0001, t + .25); o.connect(g).connect(out); o.start(t); o.stop(t + .3); };
+    const later = (sec, fn) => timers.push(setTimeout(() => { if ($('.chant')) fn(); }, Math.max(0, (t0 + sec - ac.currentTime) * 1000)));
+    const groove = (T, bass) => {
+      kick(T); kick(T + 2 * b);
+      for (let e = 0; e < 8; e++) hiss(T + e * b / 2, .05, e % 2 ? .07 : .03);
+      note(bass[0], T, b * 1.6, 'sine', .22); note(bass[1], T + 2 * b, b * 1.6, 'sine', .22);
+      note(79, T + 3.5 * b, .1, 'sine', .06, 91);
+    };
+    const bars = ['count', 0, 1, 2, 3, 'call', 4, 5, 6, 7, 'call', 8, 9, 10, 11, 'outro'];
+    bars.forEach((bar, x) => {
+      const T = t0 + x * 4 * b, s = x * 4 * b;
+      if (bar === 'count') {
+        ['1', '2', '3', 'Dive!'].forEach((c, k) => { note(k < 3 ? 76 : 84, T + k * b, .12, 'square', .07); later(s + k * b, () => { call = c; draw(); }); });
+      } else if (bar === 'call') {
+        groove(T, [48, 43]);
+        note(55, T, b * 1.8, 'sine', .2, 67); note(67, T + 2 * b, b * .9, 'sine', .2, 58);
+        hiss(T + 3 * b, .6, .35, 900);
+        later(s, () => { call = '🐋 Whale call! Ooo-OOO…'; draw(); });
+        later(s + 3 * b, () => { call = 'SPLASH!'; draw(); });
+      } else if (bar === 'outro') {
+        [72, 76, 79, 84].forEach((m, k) => note(m + 4, T + k * b * .5, b * 1.2, 'triangle', .14));
+        hiss(T + 2 * b, .8, .3, 900);
+        later(s, () => { at = top; sub = -1; call = '🎉 The whole table!'; draw(); say('You sang it all!', 'yay'); });
+        later(s + 3 * b, () => menu(true));
+      } else {
+        const j = bar, v = Math.floor(j / 4), up = v * 2, ph = PHRASE[j % 4], bs = BASS[j % 4];
+        groove(T, [bs[0] + up, bs[1] + up]);
+        const beats = [0, .5, 1, 1.5, 2], lens = [.45, .45, .45, .45, 1.6];
+        ph.forEach((m, k) => {
+          note(m + up, T + beats[k] * b, lens[k] * b, 'triangle', k === 4 ? .2 : .15);
+          if (k === 4) note(m + up + 12, T + 2 * b, 1.2 * b, 'sine', .05);
+          later(s + beats[k] * b, () => { at = j; sub = k; call = ''; if (k === 4) shown = j; draw(); });
+        });
+      }
+    });
+  }
+  draw();
+  menu(false);
+}
+
+
+playbill();
+</script>
+
+</body></html>
